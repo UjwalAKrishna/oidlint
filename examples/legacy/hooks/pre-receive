@@ -1,0 +1,10 @@
+#!/bin/sh
+# Rejects pushes that delete a branch.
+zero="0000000000000000000000000000000000000000"
+
+while read -r oldrev newrev refname; do
+  if [ "$newrev" = "$zero" ]; then
+    echo "deleting $refname is not allowed" >&2
+    exit 1
+  fi
+done

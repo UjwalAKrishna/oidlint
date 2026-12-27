@@ -1,0 +1,9 @@
+CREATE TABLE builds (
+  id INTEGER PRIMARY KEY,
+  commit_sha VARCHAR(64) NOT NULL,
+  title VARCHAR(40)
+);
+
+CREATE TABLE commits (
+  hash VARCHAR(64) PRIMARY KEY
+);
