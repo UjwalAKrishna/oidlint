@@ -1,0 +1,44 @@
+name: oidlint
+description: Find code that assumes a Git commit id is 40 characters long, before a SHA-256 repository breaks it.
+author: Ujwal A Krishna
+
+branding:
+  icon: hash
+  color: orange
+
+inputs:
+  path:
+    description: File or directory to scan.
+    default: "."
+  args:
+    description: Extra flags, separated by spaces, for example "--strict --ignore docs/**". Quotes are not interpreted.
+    default: ""
+  sarif:
+    description: Also write a SARIF log to this file, for github/codeql-action/upload-sarif.
+    default: ""
+  version:
+    description: oidlint version or dist-tag to run from npm.
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        OIDLINT_PATH: ${{ inputs.path }}
+        OIDLINT_ARGS: ${{ inputs.args }}
+        OIDLINT_SARIF: ${{ inputs.sarif }}
+        OIDLINT_VERSION: ${{ inputs.version }}
+      run: |
+        # Inputs arrive through the environment so that they cannot inject shell code.
+        # Splitting OIDLINT_ARGS is intended; set -f keeps its globs from being expanded.
+        set -f
+        if [ -n "${OIDLINT_SARIF}" ]; then
+          status=0
+          npx --yes "oidlint@${OIDLINT_VERSION}" "${OIDLINT_PATH}" ${OIDLINT_ARGS} --sarif > "${OIDLINT_SARIF}" || status=$?
+          # 1 means findings, which the run below reports.
+          if [ "${status}" -gt 1 ]; then
+            exit "${status}"
+          fi
+        fi
+        npx --yes "oidlint@${OIDLINT_VERSION}" "${OIDLINT_PATH}" ${OIDLINT_ARGS}
