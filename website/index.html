@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oidlint: find code that assumes 40-character Git commit ids</title>
+<meta name="description" content="CLI that finds code assuming a Git commit id is 40 characters long: regexes, length checks, CHAR(40) columns, slices and zero ids that a SHA-256 repository breaks.">
+<link rel="canonical" href="https://oidlint.pages.dev/">
+<meta name="theme-color" content="#08070a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="website">
+<meta property="og:title" content="oidlint: Git SHA-256 readiness scan">
+<meta property="og:description" content="CLI that finds code assuming a Git commit id is 40 characters long: regexes, length checks, CHAR(40) columns, slices and zero ids that a SHA-256 repository breaks.">
+<meta property="og:url" content="https://oidlint.pages.dev/">
+<meta property="og:image" content="https://oidlint.pages.dev/og-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="oidlint report listing a regex, a slice and a length check that assume 40 characters">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="oidlint: Git SHA-256 readiness scan">
+<meta name="twitter:description" content="CLI that finds code assuming a Git commit id is 40 characters long: regexes, length checks, CHAR(40) columns, slices and zero ids that a SHA-256 repository breaks.">
+<meta name="twitter:image" content="https://oidlint.pages.dev/og-preview.png">
+<link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
+<link rel="stylesheet" href="terminal-player.css?v=1">
+<link rel="stylesheet" href="styles.css?v=1">
+<script type="module" src="app.js?v=1"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<div class="backdrop" aria-hidden="true"><i class="grid"></i><i class="glow one"></i><i class="glow two"></i><i class="glow three"></i></div>
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="./"><img src="logo.svg?v=1" alt="oidlint" width="135" height="36"></a>
+    <nav aria-label="Primary">
+      <a href="#strip">40 or 64</a>
+      <a href="#rules">Rules</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a class="nav-gh" href="https://github.com/UjwalAKrishna/oidlint">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <p class="eyebrow"><span class="pulse" aria-hidden="true"></span>SHA-256 repositories are in public preview on GitHub</p>
+    <h1 id="hero-title">Commit ids are not always <span class="grad">40 characters</span>.</h1>
+    <p class="lede">In a SHA-256 repository they have 64. oidlint finds the regexes, columns, slices and checks in your code that still assume 40, and tells you how to fix each kind.</p>
+    <div class="ring pill">
+      <div class="command">
+        <span class="dollar" aria-hidden="true">$</span>
+        <pre><code id="hero-command">npx oidlint</code></pre>
+        <button type="button" class="copy" data-copy="hero-command" aria-label="Copy the install command">Copy</button>
+      </div>
+    </div>
+    <p class="actions">
+      <a class="button primary magnetic" href="https://github.com/UjwalAKrishna/oidlint">View on GitHub</a>
+      <a class="button magnetic" href="#demo">Watch the demo</a>
+    </p>
+    <p class="note">Node.js 22 or later. No runtime dependencies. MIT licence.</p>
+
+    <div id="replay" class="stage">
+      <h2 class="visually-hidden">Replay of the real output</h2>
+      <div class="tilt">
+        <div id="terminal">
+          <p class="fallback">The interactive replay needs JavaScript. Run <code>npx oidlint</code> in a project to see the report.</p>
+        </div>
+      </div>
+      <p class="stage-note">Captured by running the CLI on the sample projects in the repository. Pick a scene.</p>
+    </div>
+  </section>
+
+  <section id="strip" class="wrap section" aria-labelledby="strip-title">
+    <div class="head" data-reveal>
+      <p class="kicker">The problem</p>
+      <h2 id="strip-title">The last 24 characters go missing</h2>
+      <p>This is a real id: the empty tree in a SHA-256 repository. Code written for SHA-1 handles the first 40 characters, if it gets that far.</p>
+    </div>
+    <div class="strip-box glass" id="strip-box" data-reveal>
+      <p class="strip" id="strip-cells" role="img" aria-label="A 64-character object id. The first 40 characters are marked as known to old code, the last 24 as lost."><b>6</b><b>e</b><b>f</b><b>1</b><b>9</b><b>b</b><b>4</b><b>1</b><b>2</b><b>2</b><b>5</b><b>c</b><b>5</b><b>3</b><b>6</b><b>9</b><b>f</b><b>1</b><b>c</b><b>1</b><b>0</b><b>4</b><b>d</b><b>4</b><b>5</b><b>d</b><b>8</b><b>d</b><b>8</b><b>5</b><b>e</b><b>f</b><b>a</b><b>9</b><b>b</b><b>0</b><b>5</b><b>7</b><b>b</b><b>5</b><b>3</b><b>b</b><b>1</b><b>4</b><b>b</b><b>4</b><b>b</b><b>9</b><b>b</b><b>9</b><b>3</b><b>9</b><b>d</b><b>d</b><b>7</b><b>4</b><b>d</b><b>e</b><b>c</b><b>c</b><b>5</b><b>3</b><b>2</b><b>1</b></p>
+      <p class="scale"><span>1 to 40: what the code expects</span><span>41 to 64: what it does not</span></p>
+      <div class="probes" id="probes" role="group" aria-label="Play an assumption on the id" hidden></div>
+      <dl class="outcomes">
+        <div data-probe="regex"><dt><code>/^[0-9a-f]{40}$/</code></dt><dd>Does not match. A valid id is refused.</dd></div>
+        <div data-probe="slice"><dt><code>line[:40]</code></dt><dd>Keeps a prefix. The rest of the line starts 24 characters too early.</dd></div>
+        <div data-probe="column"><dt><code>commit_sha CHAR(40)</code></dt><dd>Does not fit. Depending on the database, the insert fails or the id is cut.</dd></div>
+        <div data-probe="zeros"><dt><code>newrev == "0" * 40</code></dt><dd>Never true. Git sends 64 zeros for a deleted branch, so the check is skipped.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="rules" class="wrap section" aria-labelledby="rules-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Rules</p>
+      <h2 id="rules-title">Five rules, and a reason for every finding</h2>
+    </div>
+    <div class="bento">
+      <article class="card span4" data-reveal>
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg>
+        <h3>What it reports</h3>
+        <p>Any error makes the exit code 1. Warnings do so only with <code>--strict</code>.</p>
+        <table class="findings">
+          <thead><tr><th scope="col">Rule</th><th scope="col">What it means</th><th scope="col">Example</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>hex-regex</code></th><td>A regex for exactly or at most 40 hex characters</td><td><code>/^[0-9a-f]{40}$/</code></td></tr>
+            <tr><th scope="row"><code>length-check</code></th><td>A comparison, validator or constant that sets the length to 40</td><td><code>sha.length === 40</code></td></tr>
+            <tr><th scope="row"><code>fixed-width</code></th><td>A column or buffer 40 characters wide</td><td><code>commit_sha CHAR(40)</code></td></tr>
+            <tr><th scope="row"><code>truncate</code></th><td>An id cut to 40 characters</td><td><code>sha.slice(0, 40)</code></td></tr>
+            <tr><th scope="row"><code>known-id</code></th><td>The SHA-1 zero, empty-tree or empty-blob id</td><td><code>"0" * 40</code></td></tr>
+          </tbody>
+        </table>
+      </article>
+      <article class="card span2" data-reveal>
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+        <h3>Two levels</h3>
+        <p><span class="severity error">error</span> The line itself names a Git object id.</p>
+        <p><span class="severity warning">warning</span> Only the lines around it, the enclosing table or the file path do, or the line is in a migration.</p>
+      </article>
+      <article class="card span2" data-reveal>
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+        <h3>Ready code passes</h3>
+        <p><code>{40}|{64}</code>, <code>in (40, 64)</code>, <code>{40,}</code> and <code>&gt;= 40</code> already work with both lengths, so they are not reported.</p>
+      </article>
+      <article class="card span3" data-reveal>
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg>
+        <h3>A 40 needs a witness</h3>
+        <p>Ethereum addresses, file checksums, tokens and key fingerprints can have 40 characters too. Without a sign that the value is a Git id, there is no finding. Pinned ids in workflows are data and are left alone.</p>
+      </article>
+      <article class="card span3" data-reveal>
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4"/></svg>
+        <h3>Built to fail a build</h3>
+        <dl class="codes">
+          <div><dt>0</dt><dd>No errors</dd></div>
+          <div><dt>1</dt><dd>Findings</dd></div>
+          <div><dt>2</dt><dd>Usage or runtime error</dd></div>
+        </dl>
+      </article>
+      <article class="card span3" data-reveal>
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
+        <h3>Across the stack</h3>
+        <p>JavaScript, TypeScript, Vue, Svelte, Astro, Python, Go, Ruby, Rust, Java, Kotlin, Scala, Groovy, C, C++, C#, PHP, Swift, Dart, Perl, Elixir, shell, PowerShell, SQL, Prisma, Protocol Buffers, YAML, TOML and JSON. Git hooks without an extension are recognised by their first line.</p>
+      </article>
+      <article class="card span3" data-reveal>
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>
+        <h3>What it is not</h3>
+        <ul class="not">
+          <li><strong>Not a parser.</strong> It knows values by their names: <code>sha</code> and <code>commitId</code> are seen, <code>x</code> is not.</li>
+          <li><strong>Not a fixer.</strong> It explains each finding and changes nothing.</li>
+          <li><strong>Not a guarantee.</strong> Your Git library must support SHA-256 too.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section id="accuracy" class="wrap section" aria-labelledby="accuracy-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Accuracy</p>
+      <h2 id="accuracy-title">Every finding read by hand</h2>
+      <p>Measured on 2026-12-28 with shallow clones of public repositories. A finding is wrong when the value is not a Git object id.</p>
+    </div>
+    <div class="card measured" data-reveal>
+      <table class="findings">
+        <thead><tr><th scope="col">Step</th><th scope="col">Repositories</th><th scope="col">Findings</th><th scope="col">Wrong</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Used while writing the rules</th><td data-label="Repositories">18</td><td data-label="Findings">59</td><td data-label="Wrong">0</td></tr>
+          <tr><th scope="row">New repositories, rules unchanged</th><td data-label="Repositories">18</td><td data-label="Findings">131</td><td data-label="Wrong">3</td></tr>
+          <tr><th scope="row">New repositories, after fixing those 3</th><td data-label="Repositories">14</td><td data-label="Findings">9</td><td data-label="Wrong">0</td></tr>
+        </tbody>
+      </table>
+      <p>24 of the 131 were in test scripts that are now skipped. "Not wrong" means that the code assumes 40 characters, not that the project has a bug today. The <a href="https://github.com/UjwalAKrishna/oidlint#how-accurate-it-is">README</a> lists the wrong findings and the known misses.</p>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="how-title">
+    <div class="head" data-reveal>
+      <p class="kicker">How it works</p>
+      <h2 id="how-title">Three steps, one command</h2>
+    </div>
+    <ol class="steps" data-reveal>
+      <li><span class="num" aria-hidden="true">1</span><h3>List the code</h3><p>Inside a Git work tree it takes the files Git tracks or has not ignored. Tests, vendored code and lock files are left out.</p></li>
+      <li><span class="num" aria-hidden="true">2</span><h3>Look for a 40</h3><p>Comments are blanked out. Then each line with a 40-character pattern is checked for names such as <code>sha</code>, <code>oid</code> or <code>commit_id</code>.</p></li>
+      <li><span class="num" aria-hidden="true">3</span><h3>Report and exit</h3><p>You get file, line and one line of advice per rule, or a JSON report, or a SARIF log. Exit code 1 stops CI.</p></li>
+    </ol>
+  </section>
+
+  <section class="wrap section" aria-labelledby="output-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Example</p>
+      <h2 id="output-title">Real command, real output</h2>
+      <p>From the sample project <code>examples/legacy</code>. <code>examples/ready</code> holds the same files with both lengths handled.</p>
+    </div>
+    <div class="outputs">
+      <figure class="console block wide" data-reveal>
+        <figcaption><code>oidlint examples/legacy</code></figcaption>
+        <pre tabindex="0"><code><b>examples/legacy/db/schema.sql</b>
+ <span class="r">✗</span> <span class="d">3:14   </span> fixed-width   commit_sha CHAR(40) NOT NULL,
+ <span class="y">!</span> <span class="d">8:8    </span> fixed-width   hash CHAR(40) PRIMARY KEY
+
+<b>examples/legacy/hooks/pre-receive</b>
+ <span class="r">✗</span> <span class="d">3:7    </span> known-id      zero="0000000000000000000000000000000000000000"
+
+<b>examples/legacy/src/webhook.ts</b>
+ <span class="r">✗</span> <span class="d">1:23   </span> hex-regex     const SHA_PATTERN = /^[0-9a-f]{40}$/;
+
+<b>examples/legacy/tools/refs.py</b>
+ <span class="r">✗</span> <span class="d">5:11   </span> truncate      sha = line[:40]
+ <span class="r">✗</span> <span class="d">6:8    </span> length-check  if len(sha) != 40:
+
+<span class="d">How to fix</span>
+   hex-regex     Accept both lengths, for example (?:[0-9a-f]{40}|[0-9a-f]{64}).
+   length-check  Accept 40 and 64, or ask Git: git rev-parse --show-object-format.
+   fixed-width   Widen it to at least 64 characters (65 for a C string).
+   truncate      Split on the separator, or keep the id as Git printed it.
+   known-id      Match any run of zeros (/^0+$/), or derive the id with git hash-object.
+
+<span class="r">5 errors</span>, <span class="y">1 warning</span>, 4 files scanned</code></pre>
+      </figure>
+      <figure class="console block" data-reveal>
+        <figcaption><code>--json</code> (excerpt: one of the six findings)</figcaption>
+        <pre tabindex="0"><code>{
+  "version": 1,
+  "summary": { "files": 4, "errors": 5, "warnings": 1 },
+  "findings": [
+    {
+      "rule": "fixed-width",
+      "level": "error",
+      "file": "examples/legacy/db/schema.sql",
+      "line": 3,
+      "column": 14,
+      "text": "commit_sha CHAR(40) NOT NULL,",
+      "problem": "A 64-character id does not fit in this column or buffer.",
+      "fix": "Widen it to at least 64 characters (65 for a C string)."
+    }
+  ]
+}</code></pre>
+      </figure>
+      <div class="card flags" data-reveal>
+        <h3>Flags</h3>
+        <p><code>oidlint [path...] [flags]</code></p>
+        <dl>
+          <div><dt><code>--files-from &lt;file&gt;</code></dt><dd>Also scan listed paths; <code>-</code> is stdin</dd></div>
+          <div><dt><code>--ignore &lt;glob&gt;</code></dt><dd>Skip matching paths; repeatable</dd></div>
+          <div><dt><code>--disable &lt;rule&gt;</code></dt><dd>Turn a rule off; repeatable</dd></div>
+          <div><dt><code>--include-tests</code></dt><dd>Also scan test files</dd></div>
+          <div><dt><code>--strict</code></dt><dd>Exit 1 on warnings too</dd></div>
+          <div><dt><code>--json</code></dt><dd>Print the JSON report only</dd></div>
+          <div><dt><code>--sarif</code></dt><dd>Print a SARIF 2.1.0 log only</dd></div>
+          <div><dt><code>--no-color</code></dt><dd>Disable colour</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="wrap section" aria-labelledby="install-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Install</p>
+      <h2 id="install-title">Add it to your project</h2>
+    </div>
+    <div class="tabs glass" data-tabs data-reveal>
+      <div class="panel" id="panel-npx">
+        <h3>npx</h3>
+        <p>Run it once, with nothing to install first.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-npx">npx oidlint</code></pre>
+          <button type="button" class="copy" data-copy="snippet-npx" aria-label="Copy the npx command">Copy</button>
+        </div>
+      </div>
+      <div class="panel" id="panel-diff">
+        <h3>Changed files</h3>
+        <p>Scan only what a branch changes.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-diff">git diff --name-only --diff-filter=d main | npx oidlint --files-from -</code></pre>
+          <button type="button" class="copy" data-copy="snippet-diff" aria-label="Copy the command for changed files">Copy</button>
+        </div>
+      </div>
+      <div class="panel" id="panel-action">
+        <h3>GitHub Action</h3>
+        <p>Inputs: <code>path</code>, <code>args</code>, <code>sarif</code> and <code>version</code>.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-action">name: Object ids
+on: pull_request
+jobs:
+  oidlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: UjwalAKrishna/oidlint@v1</code></pre>
+          <button type="button" class="copy" data-copy="snippet-action" aria-label="Copy the GitHub Actions workflow">Copy</button>
+        </div>
+      </div>
+      <div class="panel" id="panel-sarif">
+        <h3>Code scanning</h3>
+        <p>Replaces the last step of the workflow. The job needs <code>security-events: write</code>.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-sarif">      - uses: UjwalAKrishna/oidlint@v1
+        with:
+          sarif: oidlint.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: oidlint.sarif
+          category: oidlint</code></pre>
+          <button type="button" class="copy" data-copy="snippet-sarif" aria-label="Copy the code scanning steps">Copy</button>
+        </div>
+      </div>
+      <div class="panel" id="panel-precommit">
+        <h3>pre-commit</h3>
+        <p>The hook checks the whole repository, not only staged files.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-precommit">repos:
+  - repo: https://github.com/UjwalAKrishna/oidlint
+    rev: v1.0.0
+    hooks:
+      - id: oidlint</code></pre>
+          <button type="button" class="copy" data-copy="snippet-precommit" aria-label="Copy the pre-commit configuration">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo" class="wrap section" aria-labelledby="demo-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Demo</p>
+      <h2 id="demo-title">Watch it run</h2>
+    </div>
+    <div class="video ring" data-reveal>
+      <video controls muted playsinline preload="metadata" poster="poster.jpg?v=1" width="1920" height="1080">
+        <source src="demo.mp4?v=1" type="video/mp4">
+        <p>Your browser cannot play this video. <a href="demo.mp4?v=1">Download the demo (MP4)</a>.</p>
+      </video>
+    </div>
+  </section>
+
+  <section id="faq" class="wrap section narrow" aria-labelledby="faq-title">
+    <div class="head" data-reveal>
+      <p class="kicker">FAQ</p>
+      <h2 id="faq-title">Common questions</h2>
+    </div>
+    <div class="faq" data-reveal>
+      <details><summary>When does this matter?</summary><p>When an id from a SHA-256 repository reaches your code: from Git, a webhook, an API or a hook. If every repository you deal with stays SHA-1, nothing breaks.</p></details>
+      <details><summary>Does a clean report mean that my project supports SHA-256?</summary><p>No. Your Git library must support it too, and oidlint misses some code on purpose. Test with <code>git init --object-format=sha256</code>.</p></details>
+      <details><summary>Why does it not report my <code>{40}</code> pattern?</summary><p>Nothing on the line, near it or in the file path says that the value is a Git id, or the code handles 64 as well. Test files, vendored code and comments are skipped too.</p></details>
+      <details><summary>How do I silence one finding?</summary><p>Put <code>oidlint-ignore</code> in a comment on the line or on the line before. <code>--disable</code> turns a rule off, <code>--ignore</code> skips paths.</p></details>
+      <details><summary>Why are migrations only warnings?</summary><p>A migration records the past. A later one may already widen the column, and oidlint does not follow migrations.</p></details>
+      <details><summary>Does it change my code or use the network?</summary><p>Neither. It reads files, runs <code>git ls-files</code> to list them, and prints a report. The GitHub Action downloads the package from npm.</p></details>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="cta-title">
+    <div class="ring cta" data-reveal>
+      <div class="cta-inner">
+        <h2 id="cta-title">Find out before the first 64&#8209;character id arrives.</h2>
+        <p>A line that oidlint gets wrong is the most useful bug report.</p>
+        <div class="console compact">
+          <pre tabindex="0"><code id="cta-command">npx oidlint</code></pre>
+          <button type="button" class="copy" data-copy="cta-command" aria-label="Copy the npx command">Copy</button>
+        </div>
+        <p class="actions">
+          <a class="button primary magnetic" href="https://github.com/UjwalAKrishna/oidlint">View on GitHub</a>
+          <a class="button magnetic" href="https://github.com/UjwalAKrishna/oidlint/issues">Report an issue</a>
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>oidlint is released under the <a href="https://github.com/UjwalAKrishna/oidlint/blob/main/LICENSE">MIT licence</a>.</p>
+    <ul>
+      <li><a href="https://github.com/UjwalAKrishna/oidlint">GitHub</a></li>
+      <li><a href="https://www.npmjs.com/package/oidlint">npm</a></li>
+      <li><a href="https://github.com/UjwalAKrishna/oidlint/issues">Issues</a></li>
+      <li><a href="https://github.com/orgs/community/discussions/214481">SHA-256 preview announcement</a></li>
+    </ul>
+  </div>
+</footer>
+<p id="status" class="visually-hidden" role="status"></p>
+</body>
+</html>
