@@ -1,0 +1,6 @@
+- id: oidlint
+  name: oidlint
+  description: Find code that assumes a Git commit id is 40 characters long.
+  entry: oidlint
+  language: node
+  pass_filenames: false
