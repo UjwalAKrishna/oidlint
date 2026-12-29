@@ -1,0 +1,97 @@
+{
+  "product": "oidlint",
+  "tagline": "Find code that assumes a commit id is 40 characters.",
+  "install": "npx oidlint",
+  "url": "https://oidlint.pages.dev",
+  "accent": "#fbbf24",
+  "og": {
+    "command": "npx oidlint src tools",
+    "text": "\u001b[1msrc/webhook.ts\u001b[0m\n \u001b[31m✗\u001b[0m \u001b[2m1:23   \u001b[0m hex-regex     const SHA_PATTERN = /^[0-9a-f]{40}$/;\n\n\u001b[1mtools/refs.py\u001b[0m\n \u001b[31m✗\u001b[0m \u001b[2m5:11   \u001b[0m truncate      sha = line[:40]\n \u001b[31m✗\u001b[0m \u001b[2m6:8    \u001b[0m length-check  if len(sha) != 40:\n"
+  },
+  "scenes": [
+    {
+      "title": "A parser from before SHA-256",
+      "caption": "This cuts every id to 40 characters. In a SHA-256 repository an id has 64.",
+      "hold": 3500,
+      "steps": [
+        {
+          "type": "command",
+          "text": "cat tools/refs.py"
+        },
+        {
+          "type": "output",
+          "text": "\"\"\"Reads the output of git ls-remote.\"\"\"\n\n\ndef parse(line: str) -> tuple[str, str]:\n    sha = line[:40]\n    if len(sha) != 40:\n        raise ValueError(\"not a ref line\")\n    return sha, line[41:]\n"
+        }
+      ]
+    },
+    {
+      "title": "Find every place that assumes 40",
+      "caption": "Regexes, slices and length checks, with one line of advice per rule.",
+      "hold": 7500,
+      "steps": [
+        {
+          "type": "command",
+          "text": "npx oidlint src tools"
+        },
+        {
+          "type": "output",
+          "text": "\u001b[1msrc/webhook.ts\u001b[0m\n \u001b[31m✗\u001b[0m \u001b[2m1:23   \u001b[0m hex-regex     const SHA_PATTERN = /^[0-9a-f]{40}$/;\n\n\u001b[1mtools/refs.py\u001b[0m\n \u001b[31m✗\u001b[0m \u001b[2m5:11   \u001b[0m truncate      sha = line[:40]\n \u001b[31m✗\u001b[0m \u001b[2m6:8    \u001b[0m length-check  if len(sha) != 40:\n\n\u001b[2mHow to fix\u001b[0m\n   hex-regex     Accept both lengths, for example (?:[0-9a-f]{40}|[0-9a-f]{64}).\n   length-check  Accept 40 and 64, or ask Git: git rev-parse --show-object-format.\n   truncate      Split on the separator, or keep the id as Git printed it.\n\n\u001b[31m3 errors\u001b[0m, 0 warnings, 2 files scanned\n"
+        }
+      ]
+    },
+    {
+      "title": "Columns and constants too",
+      "caption": "Exit code 1 fails CI. --json and --sarif feed other tools.",
+      "hold": 6000,
+      "steps": [
+        {
+          "type": "command",
+          "text": "npx oidlint db hooks"
+        },
+        {
+          "type": "output",
+          "text": "\u001b[1mdb/schema.sql\u001b[0m\n \u001b[31m✗\u001b[0m \u001b[2m3:14   \u001b[0m fixed-width  commit_sha CHAR(40) NOT NULL,\n \u001b[33m!\u001b[0m \u001b[2m8:8    \u001b[0m fixed-width  hash CHAR(40) PRIMARY KEY\n\n\u001b[1mhooks/pre-receive\u001b[0m\n \u001b[31m✗\u001b[0m \u001b[2m3:7    \u001b[0m known-id     zero=\"0000000000000000000000000000000000000000\"\n\n\u001b[2mHow to fix\u001b[0m\n   fixed-width  Widen it to at least 64 characters (65 for a C string).\n   known-id     Match any run of zeros (/^0+$/), or derive the id with git hash-object.\n\n\u001b[31m2 errors\u001b[0m, \u001b[33m1 warning\u001b[0m, 2 files scanned\n"
+        },
+        {
+          "type": "pause",
+          "ms": 1200
+        },
+        {
+          "type": "command",
+          "text": "echo \"exit code $?\""
+        },
+        {
+          "type": "output",
+          "text": "exit code 1\n"
+        }
+      ]
+    },
+    {
+      "title": "Code that handles both lengths passes",
+      "caption": "The fixed parser accepts 40 and 64, so nothing is reported.",
+      "hold": 4500,
+      "steps": [
+        {
+          "type": "command",
+          "text": "cat tools/refs.py"
+        },
+        {
+          "type": "output",
+          "text": "\"\"\"Reads the output of git ls-remote.\"\"\"\n\n\ndef parse(line: str) -> tuple[str, str]:\n    sha, ref = line.split(\"\\t\", 1)\n    if len(sha) not in (40, 64):\n        raise ValueError(\"not a ref line\")\n    return sha, ref\n"
+        },
+        {
+          "type": "pause",
+          "ms": 1000
+        },
+        {
+          "type": "command",
+          "text": "npx oidlint --strict"
+        },
+        {
+          "type": "output",
+          "text": "\u001b[32m✓\u001b[0m No 40-character id assumptions found, 4 files scanned\n"
+        }
+      ]
+    }
+  ]
+}

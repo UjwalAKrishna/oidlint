@@ -1,0 +1,56 @@
+{
+  "name": "oidlint",
+  "version": "1.0.0",
+  "description": "Find code that assumes a Git commit id is 40 characters long, before a SHA-256 repository breaks it.",
+  "type": "module",
+  "bin": {
+    "oidlint": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm install --global=false --include=dev --ignore-scripts --no-save --no-audit --no-fund && npm run build",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UjwalAKrishna/oidlint.git"
+  },
+  "homepage": "https://oidlint.pages.dev",
+  "bugs": {
+    "url": "https://github.com/UjwalAKrishna/oidlint/issues"
+  },
+  "license": "MIT",
+  "author": "Ujwal A Krishna",
+  "keywords": [
+    "git",
+    "sha256",
+    "sha-256",
+    "sha1",
+    "object-id",
+    "commit-sha",
+    "object-format",
+    "migration",
+    "linter",
+    "static-analysis",
+    "sarif",
+    "cli",
+    "ci",
+    "github-actions",
+    "developer-tools"
+  ],
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Rejects pushes that delete a branch.
+
+while read -r oldrev newrev refname; do
+  case "$newrev" in
+    *[!0]*) ;;
+    *)
+      echo "deleting $refname is not allowed" >&2
+      exit 1
+      ;;
+  esac
+done

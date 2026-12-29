@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths-ignore:
+      - "*.md"
+      - "MARKETING/**"
+      - "assets/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "MARKETING/**"
+      - "assets/**"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  # The matrix is kept small: the repository is private and macOS minutes are billed at 10x.
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: ubuntu-latest, node: 26 }
+          - { os: windows-latest, node: 24 }
+          - { os: macos-latest, node: 24 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Smoke test the built CLI
+        shell: bash
+        run: |
+          status=0
+          report=$(node dist/cli.js examples/legacy --json) || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "::error::expected exit code 1 on examples/legacy, got $status"
+            exit 1
+          fi
+          printf '%s' "$report" | node -e '
+            const { summary } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (summary.errors !== 5 || summary.warnings !== 1) {
+              console.error("expected 5 errors and 1 warning, got", summary);
+              process.exit(1);
+            }
+          '
+          node dist/cli.js examples/ready --strict
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/pack"
+          npm pack --pack-destination "$RUNNER_TEMP/pack"
+      - name: Install the tarball globally and run it
+        run: |
+          npm install --global --prefix "$RUNNER_TEMP/global" "$RUNNER_TEMP"/pack/oidlint-*.tgz
+          export PATH="$RUNNER_TEMP/global/bin:$PATH"
+          test "$(oidlint --version)" = "$(node -p 'require("./package.json").version')"
+          oidlint examples/ready --strict
+
+  # Runs action.yml with the package built from this commit instead of the one on npm.
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: pack
+        run: |
+          mkdir "$RUNNER_TEMP/pack"
+          npm pack --pack-destination "$RUNNER_TEMP/pack"
+          echo "version=file:$(ls "$RUNNER_TEMP"/pack/*.tgz)" >> "$GITHUB_OUTPUT"
+      - id: legacy
+        uses: ./
+        continue-on-error: true
+        with:
+          path: examples/legacy
+          sarif: ${{ runner.temp }}/oidlint.sarif
+          version: ${{ steps.pack.outputs.version }}
+      - uses: ./
+        with:
+          path: examples/ready
+          args: --strict --ignore docs/**
+          version: ${{ steps.pack.outputs.version }}
+      - name: Check the outcome and the SARIF log
+        env:
+          OUTCOME: ${{ steps.legacy.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          test "$(jq '.runs[0].results | length' "$RUNNER_TEMP/oidlint.sarif")" -eq 6
+
+  self-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node dist/cli.js . --strict --ignore "examples/**" --ignore "website/demo-data.json"
